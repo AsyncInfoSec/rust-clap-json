@@ -1,0 +1,456 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "clap-command.schema.json",
+  "title": "ClapCommand",
+  "description": "Root of a clap command tree, serialized for shell completion tooling.",
+  "type": "object",
+  "$ref": "#/$defs/Command",
+
+  "$defs": {
+
+    "ValueHint": {
+      "description": "Maps to clap::ValueHint. Tells the shell what kind of value to complete.",
+      "type": "string",
+      "enum": [
+        "unknown",
+        "other",
+        "any_path",
+        "file_path",
+        "dir_path",
+        "executable_path",
+        "command_name",
+        "command_string",
+        "command_with_arguments",
+        "username",
+        "hostname",
+        "url",
+        "email_address"
+      ]
+    },
+
+    "ArgAction": {
+      "description": "Maps to clap::ArgAction. Controls how argument values are collected. `set` is the default for options, `set_true` for flags.",
+      "type": "string",
+      "enum": [
+        "set",
+        "append",
+        "count",
+        "set_true",
+        "set_false"
+      ]
+    },
+
+    "NumArgs": {
+      "description": "How many values an argument accepts. Maps to clap::builder::ValueRange. A bare integer means exactly N. An object expresses a range; omit `max` for unbounded.",
+      "oneOf": [
+        {
+          "description": "Exactly this many values.",
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "description": "A range. Omit or null `max` for unbounded (clap's `min..`).",
+          "type": "object",
+          "required": ["min"],
+          "properties": {
+            "min": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max": {
+              "description": "Null or absent means unbounded.",
+              "type": ["integer", "null"],
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+
+    "Choice": {
+      "description": "A single possible value for an option or positional argument. Maps to clap::builder::PossibleValue.",
+      "type": "object",
+      "required": ["value"],
+      "properties": {
+        "value": {
+          "description": "The string the user types on the command line.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Short help text shown by shells that support annotated completions (fish, zsh). Maps to PossibleValue::help().",
+          "type": ["string", "null"]
+        },
+        "aliases": {
+          "description": "Visible aliases for this value. Maps to PossibleValue::alias() / aliases().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "hidden": {
+          "description": "If true, this value is not shown in completions but is still valid. Maps to PossibleValue::hide().",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "Argument": {
+      "description": "A single clap::Arg. The `kind` field discriminates the argument style; `action` captures how values are collected.",
+      "type": "object",
+      "required": ["id", "kind", "action"],
+      "properties": {
+
+        "id": {
+          "description": "Canonical argument identifier. Maps to Arg::id / Arg::new(). Used as the stable key for requires/conflicts_with/overrides_with references.",
+          "type": "string"
+        },
+
+        "kind": {
+          "description": "How the argument appears on the command line. `flag` = no value (--verbose), `option` = takes a value (--output FILE), `positional` = by position.",
+          "type": "string",
+          "enum": ["flag", "option", "positional"]
+        },
+
+        "action": {
+          "description": "How the argument's values are collected. For flags: set_true | set_false | count. For options: set | append. Maps to Arg::action() / ArgAction.",
+          "$ref": "#/$defs/ArgAction"
+        },
+
+        "short": {
+          "description": "Single-character short flag without the leading dash, e.g. 'v' for -v. Maps to Arg::short(). Null if absent.",
+          "type": ["string", "null"],
+          "minLength": 1,
+          "maxLength": 1
+        },
+
+        "long": {
+          "description": "Long flag name without leading dashes, e.g. 'verbose' for --verbose. Maps to Arg::long(). Always null for positionals.",
+          "type": ["string", "null"]
+        },
+
+        "aliases": {
+          "description": "Visible long aliases. Maps to Arg::visible_aliases().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "short_aliases": {
+          "description": "Visible short aliases. Maps to Arg::visible_short_aliases().",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "default": []
+        },
+
+        "hidden_aliases": {
+          "description": "Long aliases not shown in help or completions. Maps to Arg::aliases().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "hidden_short_aliases": {
+          "description": "Short aliases not shown in help or completions. Maps to Arg::short_aliases().",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1
+          },
+          "default": []
+        },
+
+        "description": {
+          "description": "Short help string shown in usage. Maps to Arg::help().",
+          "type": ["string", "null"]
+        },
+
+        "long_description": {
+          "description": "Full help string shown with --help. Maps to Arg::long_help().",
+          "type": ["string", "null"]
+        },
+
+        "required": {
+          "description": "Whether the argument must be provided. Maps to Arg::required().",
+          "type": "boolean",
+          "default": false
+        },
+
+        "global": {
+          "description": "If true, the argument is inherited by all subcommands. Maps to Arg::global().",
+          "type": "boolean",
+          "default": false
+        },
+
+        "hidden": {
+          "description": "If true, the arg does not appear in help or completion lists, but is still valid. Maps to Arg::hide().",
+          "type": "boolean",
+          "default": false
+        },
+
+        "index": {
+          "description": "1-based position index for positional arguments. Maps to Arg::index(). Always null for flags and options.",
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+
+        "num_args": {
+          "description": "How many values this argument consumes. Absent means 1 for options/positionals and 0 for flags. Maps to Arg::num_args().",
+          "oneOf": [
+            { "$ref": "#/$defs/NumArgs" },
+            { "type": "null" }
+          ]
+        },
+
+        "value_name": {
+          "description": "Metavar shown in usage/help, e.g. 'FILE', 'URL'. Maps to Arg::value_name(). Taken from the first entry of Arg::get_value_names().",
+          "type": ["string", "null"]
+        },
+
+        "value_hint": {
+          "description": "Completion hint for the value type. Maps to Arg::value_hint().",
+          "$ref": "#/$defs/ValueHint",
+          "default": "unknown"
+        },
+
+        "choices": {
+          "description": "Exhaustive list of accepted values. Empty means no restriction. Maps to Arg::value_parser(PossibleValuesParser).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Choice" },
+          "default": []
+        },
+
+        "default_value": {
+          "description": "Value(s) used when the argument is absent. Array for multi-value args. Maps to Arg::default_value() / default_values().",
+          "type": ["array", "null"],
+          "items": { "type": "string" }
+        },
+
+        "default_missing_value": {
+          "description": "Value used when the flag/option is present but no value follows. Enables optional-value semantics. Maps to Arg::default_missing_value().",
+          "type": ["string", "null"]
+        },
+
+        "env": {
+          "description": "Environment variable name that seeds this argument's value when set. Maps to Arg::env().",
+          "type": ["string", "null"]
+        },
+
+        "requires": {
+          "description": "IDs of arguments that must also be present when this argument is used. Maps to Arg::requires() / Arg::requires_all().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "conflicts_with": {
+          "description": "IDs of arguments that must NOT be present when this argument is used. Maps to Arg::conflicts_with() / Arg::conflicts_with_all().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "overrides_with": {
+          "description": "IDs of arguments whose values are superseded by this argument. Maps to Arg::overrides_with() / Arg::overrides_with_all().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "exclusive": {
+          "description": "If true, this argument may not appear alongside any other argument. Maps to Arg::exclusive(true).",
+          "type": "boolean",
+          "default": false
+        },
+
+        "last": {
+          "description": "Positionals only: must appear after a -- separator. Maps to Arg::last(true).",
+          "type": "boolean",
+          "default": false
+        },
+
+        "allow_hyphen_values": {
+          "description": "Allow values beginning with a dash. Maps to Arg::allow_hyphen_values().",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+
+      "if": {
+        "properties": { "kind": { "const": "flag" } },
+        "required": ["kind"]
+      },
+      "then": {
+        "properties": {
+          "action": {
+            "description": "Flags only allow count, set_true, or set_false actions.",
+            "enum": ["count", "set_true", "set_false"]
+          },
+          "num_args": {
+            "description": "Flags never consume values; num_args must be 0 or null.",
+            "oneOf": [
+              { "type": "integer", "enum": [0] },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    },
+
+    "ArgGroup": {
+      "description": "A named group of arguments with collective constraints. Maps to clap::ArgGroup.",
+      "type": "object",
+      "required": ["id", "args"],
+      "properties": {
+
+        "id": {
+          "description": "Unique group identifier. Maps to ArgGroup::id / ArgGroup::new().",
+          "type": "string"
+        },
+
+        "args": {
+          "description": "Argument IDs (or other group IDs) that are members of this group. Maps to ArgGroup::args().",
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+
+        "required": {
+          "description": "At least one member must be provided. Maps to ArgGroup::required(true).",
+          "type": "boolean",
+          "default": false
+        },
+
+        "multiple": {
+          "description": "More than one member may be provided simultaneously. Default false means the group is mutually exclusive. Maps to ArgGroup::multiple().",
+          "type": "boolean",
+          "default": false
+        },
+
+        "requires": {
+          "description": "Arg or group IDs that must be present when any member of this group is used.",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "conflicts_with": {
+          "description": "Arg or group IDs that conflict with this group.",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "Command": {
+      "description": "A clap::Command node. Used recursively for the root command and all subcommands.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+
+        "name": {
+          "description": "The command name as typed on the command line. Maps to Command::new().",
+          "type": "string"
+        },
+
+        "version": {
+          "description": "Version string. Maps to Command::version().",
+          "type": ["string", "null"]
+        },
+
+        "about": {
+          "description": "Short description shown in compact help. Maps to Command::about().",
+          "type": ["string", "null"]
+        },
+
+        "long_about": {
+          "description": "Extended description shown with --help. Maps to Command::long_about().",
+          "type": ["string", "null"]
+        },
+
+        "aliases": {
+          "description": "Visible command aliases. Maps to Command::visible_alias() / visible_aliases().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "hidden_aliases": {
+          "description": "Hidden command aliases. Maps to Command::alias() / aliases().",
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "hidden": {
+          "description": "Command is valid but not shown in help or completion lists. Maps to Command::hide(true).",
+          "type": "boolean",
+          "default": false
+        },
+
+        "deprecated": {
+          "description": "Marks the command as deprecated. Informational — completion generators may warn or de-prioritize it.",
+          "type": "boolean",
+          "default": false
+        },
+
+        "args": {
+          "description": "Arguments that belong directly to this command.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Argument" },
+          "default": []
+        },
+
+        "groups": {
+          "description": "Argument groups for this command.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/ArgGroup" },
+          "default": []
+        },
+
+        "subcommands": {
+          "description": "Child subcommands. Recursive structure mirrors the clap::Command tree.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Command" },
+          "default": []
+        },
+
+        "subcommand_required": {
+          "description": "A subcommand must be provided for the invocation to be valid. Maps to Command::subcommand_required(true).",
+          "type": "boolean",
+          "default": false
+        },
+
+        "subcommand_value_name": {
+          "description": "Metavar for the subcommand position in usage strings, e.g. 'COMMAND'. Maps to Command::subcommand_value_name().",
+          "type": ["string", "null"]
+        },
+
+        "external_subcommand": {
+          "description": "Unrecognised subcommand names are passed through as-is. Maps to Command::allow_external_subcommands(true). Completion generators should add a catch-all rule.",
+          "type": "boolean",
+          "default": false
+        },
+
+        "external_subcommand_value_hint": {
+          "description": "Value hint for arguments passed to an external subcommand. Only meaningful when external_subcommand is true. Guides the catch-all completion rule.",
+          "oneOf": [
+            { "$ref": "#/$defs/ValueHint" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+
+  }
+}
